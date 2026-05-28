@@ -1,0 +1,8 @@
+{
+  "name": "PBG Rekber",
+  "description": "Pasar akun digital modern (Rekber) dan situs web layanan escrow tempat pengguna dapat membeli dan menjual akun dengan aman.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

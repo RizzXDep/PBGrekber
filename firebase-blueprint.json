@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and verification data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "danaNumber": { "type": "string" },
+        "profilePic": { "type": "string" },
+        "idFile": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "isPhoneVerified": { "type": "boolean" },
+        "isDanaVerified": { "type": "boolean" },
+        "isLocationVerified": { "type": "boolean" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" },
+            "timestamp": { "type": "string" }
+          }
+        },
+        "isAdmin": { "type": "boolean" },
+        "changeRequest": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string" },
+            "reason": { "type": "string" },
+            "requestedAt": { "type": "string" },
+            "newData": { "type": "object" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Digital account for sale",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "basePrice": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "adminFee": { "type": "number" },
+        "photos": { "type": "array" },
+        "fullSpecPhotos": { "type": "array" },
+        "status": { "type": "string", "enum": ["available", "sold"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Escrow transaction between buyer and seller",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "listingId": { "type": "string" },
+        "price": { "type": "number" },
+        "fee": { "type": "number" },
+        "roomCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "DELIVERED", "RECEIVED", "COMPLETED"] },
+        "paymentToken": { "type": "string" },
+        "encryptedCredentials": { "type": "string" },
+        "paymentStatus": { "type": "string" },
+        "midtransOrderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message in a transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Report for failed transaction or scam",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "reason": { "type": "string" },
+        "evidence": { "type": "string" },
+        "photo": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Negotiation": {
+      "title": "Negotiation",
+      "description": "Price negotiation offer made by a buyer for a listing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "offeredPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/listings/{listingId}": {
+      "schema": "Listing",
+      "description": "Digital account listings"
+    },
+    "/negotiations/{negotiationId}": {
+      "schema": "Negotiation",
+      "description": "Price negotiations"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Escrow transactions"
+    },
+    "/transactions/{transactionId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Chat messages"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "User reports"
+    },
+    "/admins/{userId}": {
+      "schema": { "type": "object", "properties": { "role": { "type": "string" } } },
+      "description": "Admin list"
+    }
+  }
+}

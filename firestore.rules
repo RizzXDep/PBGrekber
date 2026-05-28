@@ -1,0 +1,153 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'rekberh1@gmail.com' ||
+        request.auth.token.email.matches('.*admin@pbgrekber\\.com$') ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email']) &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string &&
+             // Prevent non-admins from making themselves admins on create
+             (data.isAdmin == false || isAdmin());
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['sellerId', 'title', 'basePrice', 'status']) &&
+             data.sellerId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.basePrice is number &&
+             data.status in ['available', 'sold'];
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['buyerId', 'sellerId', 'listingId', 'status']);
+      // We don't restrict price/fee/etc here yet to avoid update-gaps if they aren't fully whitelisted
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'text']) &&
+             (data.senderId == request.auth.uid || data.senderId == 'system') &&
+             data.text is string && data.text.size() <= 5000;
+    }
+
+    // --- Collection Rules ---
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) || isAdmin();
+    }
+
+    // Listings
+    match /listings/{listingId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidListing(request.resource.data);
+      allow update: if isSignedIn() && (resource.data.sellerId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Transactions
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        resource.data.sellerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidTransaction(request.resource.data);
+      allow update: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        resource.data.sellerId == request.auth.uid || 
+        isAdmin()
+      );
+      // Allow deletion only by buyer or admin as requested by user
+      allow delete: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        isAdmin()
+      );
+      
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/transactions/$(transactionId)).data.buyerId == request.auth.uid || 
+          get(/databases/$(database)/documents/transactions/$(transactionId)).data.sellerId == request.auth.uid || 
+          isAdmin()
+        );
+        allow create: if isSignedIn() && isValidMessage(request.resource.data) && (
+          get(/databases/$(database)/documents/transactions/$(transactionId)).data.buyerId == request.auth.uid || 
+          get(/databases/$(database)/documents/transactions/$(transactionId)).data.sellerId == request.auth.uid || 
+          isAdmin()
+        );
+        // Allow deletion of messages when cancelling a room by buyer or admin
+        allow delete: if isSignedIn() && (
+          get(/databases/$(database)/documents/transactions/$(transactionId)).data.buyerId == request.auth.uid || 
+          isAdmin()
+        );
+      }
+    }
+
+    // Negotiations
+    match /negotiations/{negotiationId} {
+      allow read: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        resource.data.sellerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow create: if isSignedIn() && request.resource.data.buyerId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.sellerId == request.auth.uid || 
+        resource.data.buyerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow delete: if isSignedIn() && (
+        resource.data.buyerId == request.auth.uid || 
+        isAdmin()
+      );
+    }
+
+    // Admins
+    match /admins/{userId} {
+      allow read: if isSignedIn();
+    }
+    
+    // Reports
+    match /reports/{reportId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
